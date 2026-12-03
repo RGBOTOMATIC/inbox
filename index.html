@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inbox</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#3c3c3c">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.10/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #f0efed;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    .header {
+      background: #3c3c3c;
+      color: #fff;
+      padding: 0 16px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .header h1 { font-size: 17px; font-weight: 600; letter-spacing: 0.3px; }
+    .btn-icon {
+      background: #fff;
+      color: #3c3c3c;
+      border: none;
+      border-radius: 50%;
+      width: 36px; height: 36px;
+      font-size: 22px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 300;
+      line-height: 1;
+    }
+    .btn-icon:active { opacity: 0.7; }
+
+    /* Tabs */
+    .tabs {
+      background: #3c3c3c;
+      padding: 0 16px;
+      display: flex;
+      gap: 4px;
+      border-bottom: none;
+    }
+    .tab {
+      padding: 8px 16px;
+      border: none;
+      background: none;
+      color: rgba(255,255,255,0.6);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s;
+    }
+    .tab.active {
+      color: #fff;
+      border-bottom-color: #fff;
+    }
+
+    /* Filter-Chips */
+    .filter-bar {
+      padding: 10px 16px 6px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .filter-bar::-webkit-scrollbar { display: none; }
+    .chip {
+      padding: 4px 12px;
+      border-radius: 20px;
+      border: 1.5px solid #ddd;
+      background: #fff;
+      color: #3c3c3c;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip.active {
+      background: #3c3c3c;
+      color: #fff;
+      border-color: #3c3c3c;
+    }
+
+    /* Gruppen-Header */
+    .group-header {
+      padding: 10px 16px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #666;
+    }
+    .group-header.ueberfaellig { color: #ef4444; }
+    .group-header.heute        { color: #f59e0b; }
+
+    /* Karten */
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+      margin: 0 16px 8px;
+      overflow: hidden;
+    }
+    .card-body { padding: 12px 14px 10px; }
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .type-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+    .card-titel {
+      font-size: 15px;
+      font-weight: 600;
+      color: #1a1a1a;
+      flex: 1;
+      line-height: 1.3;
+    }
+    .card-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .badge-Baumpflege    { background: #dcfce7; color: #166534; }
+    .badge-EXPED-Service { background: #dbeafe; color: #1d4ed8; }
+    .badge-Privat        { background: #f3f4f6; color: #374151; }
+    .badge-Ideen         { background: #fef3c7; color: #92400e; }
+    .badge-Sonstiges     { background: #f3f4f6; color: #6b7280; }
+    .badge-todo          { background: #f0f0f0; color: #555; }
+    .badge-lead          { background: #dcfce7; color: #166534; }
+    .badge-idee          { background: #fef9c3; color: #854d0e; }
+
+    .faellig-label {
+      font-size: 12px;
+      color: #666;
+    }
+    .faellig-label.heute       { color: #f59e0b; font-weight: 600; }
+    .faellig-label.ueberfaellig{ color: #ef4444; font-weight: 600; }
+    .quelle-icon { font-size: 12px; color: #aaa; }
+
+    /* Aktionen */
+    .card-actions {
+      display: flex;
+      border-top: 1px solid #f0efed;
+      margin-top: 10px;
+    }
+    .action-btn {
+      flex: 1;
+      padding: 9px 4px;
+      border: none;
+      background: none;
+      font-size: 12px;
+      color: #555;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: background 0.1s;
+    }
+    .action-btn:active { background: #f5f5f5; }
+    .action-btn.erledigt { color: #059669; }
+    .action-btn.loeschen { color: #ef4444; }
+    .action-btn + .action-btn { border-left: 1px solid #f0efed; }
+
+    /* Draft-Bereich */
+    .draft-box {
+      background: #f8f8f8;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin: 8px 0 2px;
+      font-size: 13px;
+      color: #333;
+      line-height: 1.5;
+      border-left: 3px solid #3c3c3c;
+    }
+    .draft-toggle {
+      background: none;
+      border: none;
+      color: #3b82f6;
+      font-size: 12px;
+      cursor: pointer;
+      padding: 0;
+      margin-top: 4px;
+    }
+
+    /* Zurückstellen-Panel */
+    .snooze-panel {
+      background: #f8f8f8;
+      padding: 10px 14px;
+      border-top: 1px solid #f0efed;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .snooze-btn {
+      padding: 5px 10px;
+      border-radius: 20px;
+      border: 1.5px solid #ddd;
+      background: #fff;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .snooze-btn:hover { border-color: #3c3c3c; }
+
+    /* Neu-Modal */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 200;
+      display: flex; align-items: flex-end;
+    }
+    .modal {
+      background: #fff;
+      border-radius: 16px 16px 0 0;
+      padding: 20px 16px 32px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal h2 { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+    textarea {
+      width: 100%;
+      border: 1.5px solid #ddd;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      resize: none;
+      min-height: 100px;
+      outline: none;
+    }
+    textarea:focus { border-color: #3c3c3c; }
+    .modal-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .btn-primary {
+      flex: 1;
+      background: #3c3c3c;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 11px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.5; }
+    .btn-secondary {
+      background: #fff;
+      color: #3c3c3c;
+      border: 1.5px solid #ddd;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    /* Preview-Items */
+    .preview-item {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid #f0efed;
+    }
+    .preview-item:last-child { border-bottom: none; }
+    .preview-checkbox { margin-top: 2px; width: 16px; height: 16px; cursor: pointer; accent-color: #3c3c3c; }
+    .preview-info { flex: 1; }
+    .preview-titel { font-size: 14px; font-weight: 600; }
+    .preview-meta { font-size: 12px; color: #666; margin-top: 2px; }
+
+    /* Leer-Zustand */
+    .empty {
+      text-align: center;
+      padding: 48px 16px;
+      color: #aaa;
+    }
+    .empty-icon { font-size: 40px; margin-bottom: 10px; }
+    .empty-text { font-size: 15px; }
+
+    /* Ladeindikator */
+    .loading {
+      text-align: center;
+      padding: 32px;
+      color: #aaa;
+      font-size: 14px;
+    }
+
+    /* Erledigt-Ansicht */
+    .erledigt-card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin: 0 16px 6px;
+      display: flex; gap: 10px; align-items: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      opacity: 0.7;
+    }
+    .erledigt-titel { font-size: 14px; color: #555; text-decoration: line-through; flex: 1; }
+    .erledigt-datum { font-size: 11px; color: #aaa; }
+
+    .pb { padding-bottom: 80px; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+
+const API = '';
+
+const KATEGORIEN = ['Alle', 'Baumpflege', 'EXPED-Service', 'Privat', 'Ideen', 'Sonstiges'];
+const TYP_ICONS  = { todo: '📋', lead: '🌳', idee: '💡' };
+const TYP_LABEL  = { todo: 'Aufgabe', lead: 'Lead', idee: 'Idee' };
+const QUELLE_ICONS = { telegram_text: '✈️', telegram_voice: '🎤', telegram_foto: '📷', email: '📧', web: '💻' };
+
+function formatDatum(iso) {
+  if (!iso) return null;
+  const heute = new Date().toISOString().slice(0, 10);
+  const gestern = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  if (iso === heute) return { label: 'Heute', cls: 'heute' };
+  if (iso < heute)  return { label: iso.split('-').reverse().join('.'), cls: 'ueberfaellig' };
+  const d = new Date(iso + 'T12:00:00');
+  return { label: d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }), cls: '' };
+}
+
+function groupByDatum(eintraege) {
+  const heute = new Date().toISOString().slice(0, 10);
+  const wocheEnde = new Date(Date.now() + (6 - new Date().getDay()) * 86400000).toISOString().slice(0, 10);
+  const groups = { ueberfaellig: [], heute: [], woche: [], spaeter: [], kein_datum: [] };
+  eintraege.forEach(e => {
+    if (!e.faellig)         groups.kein_datum.push(e);
+    else if (e.faellig < heute)  groups.ueberfaellig.push(e);
+    else if (e.faellig === heute) groups.heute.push(e);
+    else if (e.faellig <= wocheEnde) groups.woche.push(e);
+    else                    groups.spaeter.push(e);
+  });
+  return groups;
+}
+
+// ── Karte ──────────────────────────────────────────────────────────────────
+function Karte({ eintrag, onErledigt, onLoeschen, onSnooze }) {
+  const [draftOpen, setDraftOpen] = useState(false);
+  const [snoozeOpen, setSnoozeOpen] = useState(false);
+  const datum = formatDatum(eintrag.faellig);
+
+  const snoozeOptionen = [
+    { label: 'Morgen',      days: 1 },
+    { label: '+1 Woche',    days: 7 },
+    { label: '+1 Monat',   days: 30 },
+  ];
+
+  return (
+    <div className="card">
+      <div className="card-body">
+        <div className="card-top">
+          <span className="type-icon">{TYP_ICONS[eintrag.typ] || '•'}</span>
+          <span className="card-titel">{eintrag.titel}</span>
+        </div>
+        <div className="card-meta">
+          <span className={`badge badge-${eintrag.kategorie.replace(' ','-').replace('-','-')}`}>{eintrag.kategorie}</span>
+          {eintrag.typ !== 'todo' && <span className={`badge badge-${eintrag.typ}`}>{TYP_LABEL[eintrag.typ]}</span>}
+          {datum && <span className={`faellig-label ${datum.cls}`}>{datum.label}</span>}
+          <span className="quelle-icon" title={eintrag.quelle}>{QUELLE_ICONS[eintrag.quelle] || '•'}</span>
+        </div>
+        {eintrag.antwort_draft && (
+          <>
+            <button className="draft-toggle" onClick={() => setDraftOpen(v => !v)}>
+              {draftOpen ? '▲ Antwort-Draft ausblenden' : '▼ Antwort-Draft anzeigen'}
+            </button>
+            {draftOpen && <div className="draft-box">{eintrag.antwort_draft}</div>}
+          </>
+        )}
+        {snoozeOpen && (
+          <div className="snooze-panel">
+            {snoozeOptionen.map(o => {
+              const d = new Date(Date.now() + o.days * 86400000).toISOString().slice(0,10);
+              return (
+                <button key={o.label} className="snooze-btn" onClick={() => { onSnooze(eintrag.id, d); setSnoozeOpen(false); }}>
+                  {o.label}
+                </button>
+              );
+            })}
+            <button className="snooze-btn" onClick={() => setSnoozeOpen(false)}>✕</button>
+          </div>
+        )}
+      </div>
+      <div className="card-actions">
+        <button className="action-btn erledigt" onClick={() => onErledigt(eintrag.id)}>✓ Erledigt</button>
+        <button className="action-btn" onClick={() => setSnoozeOpen(v => !v)}>🗓 Zurückstellen</button>
+        <button className="action-btn loeschen" onClick={() => onLoeschen(eintrag.id)}>🗑</button>
+      </div>
+    </div>
+  );
+}
+
+// ── Neu-Modal ──────────────────────────────────────────────────────────────
+function NeuModal({ onClose, onSaved }) {
+  const [text, setText] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [preview, setPreview] = useState(null);
+  const [selected, setSelected] = useState([]);
+
+  async function verarbeiten() {
+    if (!text.trim()) return;
+    setLoading(true);
+    try {
+      const r = await fetch(`${API}/api/inbox/verarbeiten`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      const data = await r.json();
+      setPreview(data.items || []);
+      setSelected(data.items.map((_, i) => i));
+    } catch(e) { alert('Fehler: ' + e.message); }
+    setLoading(false);
+  }
+
+  async function speichern() {
+    if (!preview) return;
+    setLoading(true);
+    const items = preview.filter((_, i) => selected.includes(i));
+    try {
+      await fetch(`${API}/api/inbox/eintraege`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items, quelle: 'web', original: text }),
+      });
+      onSaved();
+      onClose();
+    } catch(e) { alert('Fehler: ' + e.message); }
+    setLoading(false);
+  }
+
+  function toggleItem(i) {
+    setSelected(sel => sel.includes(i) ? sel.filter(x => x !== i) : [...sel, i]);
+  }
+
+  return (
+    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal">
+        <h2>Neu erfassen</h2>
+        {!preview ? (
+          <>
+            <textarea
+              value={text}
+              onChange={e => setText(e.target.value)}
+              placeholder="Was willst du festhalten? Mehrere Aufgaben auf einmal eingeben…"
+              autoFocus
+            />
+            <div className="modal-actions">
+              <button className="btn-secondary" onClick={onClose}>Abbrechen</button>
+              <button className="btn-primary" onClick={verarbeiten} disabled={!text.trim() || loading}>
+                {loading ? 'Verarbeite…' : 'Verarbeiten'}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p style={{fontSize:13,color:'#666',marginBottom:10}}>
+              {preview.length} Einträge erkannt – abwählen was du nicht speichern möchtest:
+            </p>
+            {preview.map((item, i) => (
+              <div key={i} className="preview-item">
+                <input type="checkbox" className="preview-checkbox"
+                  checked={selected.includes(i)}
+                  onChange={() => toggleItem(i)} />
+                <div className="preview-info">
+                  <div className="preview-titel">{TYP_ICONS[item.typ]} {item.titel}</div>
+                  <div className="preview-meta">
+                    {item.kategorie}
+                    {item.faellig ? ` · ${item.faellig}` : ''}
+                  </div>
+                </div>
+              </div>
+            ))}
+            <div className="modal-actions">
+              <button className="btn-secondary" onClick={() => setPreview(null)}>Zurück</button>
+              <button className="btn-primary" onClick={speichern} disabled={selected.length === 0 || loading}>
+                {loading ? 'Speichere…' : `${selected.length} speichern`}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Haupt-App ──────────────────────────────────────────────────────────────
+function App() {
+  const [tab, setTab]           = useState('offen');
+  const [filter, setFilter]     = useState('Alle');
+  const [eintraege, setEintraege] = useState([]);
+  const [loading, setLoading]   = useState(true);
+  const [neuOpen, setNeuOpen]   = useState(false);
+
+  const laden = useCallback(async () => {
+    setLoading(true);
+    try {
+      const kat = filter !== 'Alle' ? `&kategorie=${encodeURIComponent(filter)}` : '';
+      const r = await fetch(`${API}/api/inbox/eintraege?status=${tab}${kat}`);
+      const data = await r.json();
+      setEintraege(data.eintraege || []);
+    } catch(e) { console.error(e); }
+    setLoading(false);
+  }, [tab, filter]);
+
+  useEffect(() => { laden(); }, [laden]);
+
+  async function onErledigt(id) {
+    setEintraege(e => e.filter(x => x.id !== id));
+    await fetch(`${API}/api/inbox/eintraege/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'erledigt' }),
+    });
+  }
+
+  async function onLoeschen(id) {
+    setEintraege(e => e.filter(x => x.id !== id));
+    await fetch(`${API}/api/inbox/eintraege/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'geloescht' }),
+    });
+  }
+
+  async function onSnooze(id, datum) {
+    setEintraege(e => e.filter(x => x.id !== id));
+    await fetch(`${API}/api/inbox/eintraege/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ faellig: datum }),
+    });
+    if (filter !== 'Alle' || tab === 'offen') setTimeout(laden, 100);
+  }
+
+  const groups = groupByDatum(eintraege);
+  const heute = new Date().toISOString().slice(0, 10);
+
+  const renderGruppe = (items, label, labelCls = '') => {
+    if (!items.length) return null;
+    return (
+      <>
+        <div className={`group-header ${labelCls}`}>{label}</div>
+        {items.map(e => (
+          <Karte key={e.id} eintrag={e}
+            onErledigt={onErledigt} onLoeschen={onLoeschen} onSnooze={onSnooze} />
+        ))}
+      </>
+    );
+  };
+
+  return (
+    <>
+      <div className="header">
+        <div className="header-left">
+          <h1>Inbox</h1>
+        </div>
+        <button className="btn-icon" onClick={() => setNeuOpen(true)} title="Neuer Eintrag">+</button>
+      </div>
+
+      <div className="tabs">
+        <button className={`tab ${tab==='offen'?'active':''}`}    onClick={() => setTab('offen')}>
+          Offen {tab==='offen' && eintraege.length > 0 ? `(${eintraege.length})` : ''}
+        </button>
+        <button className={`tab ${tab==='erledigt'?'active':''}`} onClick={() => setTab('erledigt')}>Erledigt</button>
+      </div>
+
+      <div className="filter-bar">
+        {KATEGORIEN.map(k => (
+          <button key={k} className={`chip ${filter===k?'active':''}`} onClick={() => setFilter(k)}>{k}</button>
+        ))}
+      </div>
+
+      <div className="pb">
+        {loading ? (
+          <div className="loading">Lade…</div>
+        ) : tab === 'offen' ? (
+          eintraege.length === 0 ? (
+            <div className="empty">
+              <div className="empty-icon">✅</div>
+              <div className="empty-text">Alles erledigt</div>
+            </div>
+          ) : (
+            <>
+              {renderGruppe(groups.ueberfaellig, 'Überfällig', 'ueberfaellig')}
+              {renderGruppe(groups.heute, 'Heute', 'heute')}
+              {renderGruppe(groups.woche, 'Diese Woche')}
+              {renderGruppe(groups.spaeter, 'Später')}
+              {renderGruppe(groups.kein_datum, 'Ohne Datum')}
+            </>
+          )
+        ) : (
+          eintraege.length === 0 ? (
+            <div className="empty">
+              <div className="empty-icon">📭</div>
+              <div className="empty-text">Noch nichts erledigt</div>
+            </div>
+          ) : eintraege.map(e => (
+            <div key={e.id} className="erledigt-card">
+              <span>{TYP_ICONS[e.typ]}</span>
+              <span className="erledigt-titel">{e.titel}</span>
+              <span className={`badge badge-${e.kategorie}`}>{e.kategorie}</span>
+              <span className="erledigt-datum">{e.geaendert?.slice(0,10)}</span>
+            </div>
+          ))
+        )}
+      </div>
+
+      {neuOpen && <NeuModal onClose={() => setNeuOpen(false)} onSaved={laden} />}
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
