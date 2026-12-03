@@ -6,6 +6,22 @@
   <title>Inbox</title>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#3c3c3c">
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/inbox/sw.js', { scope: '/inbox/' });
+    }
+    async function cacheLoeschenUndAktualisieren() {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+      }
+      location.reload();
+    }
+  </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.10/babel.min.js"></script>
@@ -663,7 +679,8 @@ function App() {
           <span className="header-title">Inbox</span>
         </div>
         <div className="header-btns">
-          <button className="btn-icon" id="refresh-btn" onClick={() => { laden(); const b = document.getElementById('refresh-btn'); b.classList.add('spin'); setTimeout(() => b.classList.remove('spin'), 600); }} title="Aktualisieren">↻</button>
+          <button className="btn-icon" id="refresh-btn" onClick={() => { laden(); const b = document.getElementById('refresh-btn'); b.classList.add('spin'); setTimeout(() => b.classList.remove('spin'), 600); }} title="Einträge aktualisieren">↻</button>
+          <button className="btn-icon" onClick={() => cacheLoeschenUndAktualisieren()} title="App aktualisieren">⬆</button>
           <button className="btn-icon" onClick={() => setNeuOpen(true)} title="Neuer Eintrag">+</button>
         </div>
       </div>
