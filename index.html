@@ -326,6 +326,24 @@
     .erledigt-datum { font-size: 11px; color: #aaa; }
 
     .pb { padding-bottom: 80px; }
+
+    /* Bearbeiten-Formular */
+    .form-label {
+      font-size: 12px; font-weight: 600; color: #666;
+      margin-bottom: 4px; display: block;
+    }
+    .form-input, .form-select {
+      width: 100%;
+      border: 1.5px solid #ddd;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      background: #fff;
+      margin-bottom: 12px;
+    }
+    .form-input:focus, .form-select:focus { border-color: #3c3c3c; }
   </style>
 </head>
 <body>
@@ -365,7 +383,7 @@ function groupByDatum(eintraege) {
 }
 
 // ── Karte ──────────────────────────────────────────────────────────────────
-function Karte({ eintrag, onErledigt, onLoeschen, onSnooze }) {
+function Karte({ eintrag, onErledigt, onLoeschen, onSnooze, onBearbeiten }) {
   const [draftOpen, setDraftOpen] = useState(false);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const datum = formatDatum(eintrag.faellig);
@@ -414,6 +432,7 @@ function Karte({ eintrag, onErledigt, onLoeschen, onSnooze }) {
       <div className="card-actions">
         <button className="action-btn erledigt" onClick={() => onErledigt(eintrag.id)}>✓ Erledigt</button>
         <button className="action-btn" onClick={() => setSnoozeOpen(v => !v)}>🗓 Zurückstellen</button>
+        <button className="action-btn" onClick={() => onBearbeiten(eintrag)}>✏️</button>
         <button className="action-btn loeschen" onClick={() => onLoeschen(eintrag.id)}>🗑</button>
       </div>
     </div>
@@ -514,13 +533,65 @@ function NeuModal({ onClose, onSaved }) {
   );
 }
 
+// ── Bearbeiten-Modal ───────────────────────────────────────────────────────
+function EditModal({ eintrag, onClose, onSaved }) {
+  const [titel, setTitel]       = useState(eintrag.titel);
+  const [faellig, setFaellig]   = useState(eintrag.faellig || '');
+  const [kategorie, setKat]     = useState(eintrag.kategorie);
+  const [typ, setTyp]           = useState(eintrag.typ);
+  const [loading, setLoading]   = useState(false);
+
+  async function speichern() {
+    setLoading(true);
+    try {
+      await fetch(`${API}/api/inbox/eintraege/${eintrag.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ titel, faellig: faellig || null, kategorie, typ }),
+      });
+      onSaved({ ...eintrag, titel, faellig: faellig || null, kategorie, typ });
+      onClose();
+    } catch(e) { alert('Fehler: ' + e.message); }
+    setLoading(false);
+  }
+
+  return (
+    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal">
+        <h2>Bearbeiten</h2>
+        <label className="form-label">Titel</label>
+        <input className="form-input" type="text" value={titel} onChange={e => setTitel(e.target.value)} />
+        <label className="form-label">Fällig</label>
+        <input className="form-input" type="date" value={faellig} onChange={e => setFaellig(e.target.value)} />
+        <label className="form-label">Kategorie</label>
+        <select className="form-select" value={kategorie} onChange={e => setKat(e.target.value)}>
+          {['Baumpflege','EXPED-Service','Privat','Ideen','Sonstiges'].map(k => <option key={k}>{k}</option>)}
+        </select>
+        <label className="form-label">Typ</label>
+        <select className="form-select" value={typ} onChange={e => setTyp(e.target.value)}>
+          <option value="todo">Aufgabe</option>
+          <option value="lead">Lead</option>
+          <option value="idee">Idee</option>
+        </select>
+        <div className="modal-actions">
+          <button className="btn-secondary" onClick={onClose}>Abbrechen</button>
+          <button className="btn-primary" onClick={speichern} disabled={!titel.trim() || loading}>
+            {loading ? 'Speichere…' : 'Speichern'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Haupt-App ──────────────────────────────────────────────────────────────
 function App() {
   const [tab, setTab]           = useState('offen');
   const [filter, setFilter]     = useState('Alle');
   const [eintraege, setEintraege] = useState([]);
   const [loading, setLoading]   = useState(true);
-  const [neuOpen, setNeuOpen]   = useState(false);
+  const [neuOpen, setNeuOpen]       = useState(false);
+  const [editEintrag, setEditEintrag] = useState(null);
 
   const laden = useCallback(async () => {
     setLoading(true);
@@ -563,6 +634,10 @@ function App() {
     if (filter !== 'Alle' || tab === 'offen') setTimeout(laden, 100);
   }
 
+  function onBearbeitenGespeichert(updated) {
+    setEintraege(e => e.map(x => x.id === updated.id ? { ...x, ...updated } : x));
+  }
+
   const groups = groupByDatum(eintraege);
   const heute = new Date().toISOString().slice(0, 10);
 
@@ -573,7 +648,8 @@ function App() {
         <div className={`group-header ${labelCls}`}>{label}</div>
         {items.map(e => (
           <Karte key={e.id} eintrag={e}
-            onErledigt={onErledigt} onLoeschen={onLoeschen} onSnooze={onSnooze} />
+            onErledigt={onErledigt} onLoeschen={onLoeschen} onSnooze={onSnooze}
+            onBearbeiten={setEditEintrag} />
         ))}
       </>
     );
@@ -641,6 +717,13 @@ function App() {
       </div>
 
       {neuOpen && <NeuModal onClose={() => setNeuOpen(false)} onSaved={laden} />}
+      {editEintrag && (
+        <EditModal
+          eintrag={editEintrag}
+          onClose={() => setEditEintrag(null)}
+          onSaved={onBearbeitenGespeichert}
+        />
+      )}
     </>
   );
 }
